@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Driving Me Safely</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 20px; }
+    form { margin-bottom: 20px; }
+    input, button { margin: 5px; padding: 5px; }
+    h2 { margin-top: 40px; }
+    ul { list-style: none; padding: 0; }
+    li { margin-bottom: 5px; }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/supabase.min.js"></script>
+</head>
+<body>
+
+<h1>Driving Me Safely</h1>
+
+<!-- DRIVER FORM -->
+<h2>Add Driver</h2>
+<form id="add-driver-form">
+  <input type="text" id="driver-name" placeholder="Name" required>
+  <input type="text" id="driver-email" placeholder="Email" required>
+  <input type="text" id="driver-license" placeholder="License Number" required>
+  <button type="submit">Add Driver</button>
+</form>
+<ul id="driver-list"></ul>
+
+<!-- TRIP FORM -->
+<h2>Add Trip</h2>
+<form id="add-trip-form">
+  <select id="trip-driver" required></select>
+  <input type="datetime-local" id="start-time" required>
+  <input type="datetime-local" id="end-time">
+  <input type="number" step="0.1" id="distance" placeholder="Distance (km)">
+  <input type="text" id="route" placeholder="Route">
+  <input type="number" id="safety-score" placeholder="Safety Score">
+  <button type="submit">Add Trip</button>
+</form>
+<ul id="trip-list"></ul>
+
+<!-- ALERT FORM -->
+<h2>Add Alert</h2>
+<form id="add-alert-form">
+  <select id="alert-trip" required></select>
+  <input type="text" id="alert-type" placeholder="Alert Type" required>
+  <input type="datetime-local" id="alert-time" required>
+  <input type="number" id="severity" placeholder="Severity (1-5)">
+  <input type="text" id="notes" placeholder="Notes">
+  <button type="submit">Add Alert</button>
+</form>
+<ul id="alert-list"></ul>
+
+<script>
+  // --- Connect to Supabase ---
+  const supabaseUrl = 'https://zdhbekmdmkklaevzkuqp.supabase.co'
+  const supabaseKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpkaGJla21kbWtrbGFldnprdXFwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjM5NjA1NTIsImV4cCI6MjA3OTUzNjU1Mn0.H0QQ50p8OpH-dXGBZnTMLdHeeRuWAa35M7Vcr44dA5s'
+  const supabase = supabase.createClient(supabaseUrl, supabaseKey)
+
+  // --- DRIVER FUNCTIONS ---
+  const driverForm = document.getElementById('add-driver-form')
+  const driverList = document.getElementById('driver-list')
+  const tripDriverSelect = document.getElementById('trip-driver')
+
+  driverForm.addEventListener('submit', async (e) => {
+    e.preventDefault()
+    const name = document.getElementById('driver-name').value
+    const email = document.getElementById('driver-email').value
+    const license = document.getElementById('driver-license').value
+    const { error } = await supabase.from('drivers').insert([{ name, email, license_number: license }])
+    if (!error) { 
+      driverForm.reset(); loadDrivers(); loadDriverOptions() 
+    } else { alert(error.message) }
+  })
+
+  async function loadDrivers() {
+    const { data } = await supabase.from('drivers').select('*')
+    driverList.innerHTML = ''
+    if (data) data.forEach(d => {
+      const li = document.createElement('li')
+      li.textContent = `${d.name} - ${d.email} - ${d.license_number}`
+      driverList.appendChild(li)
+    })
+  }
+
+  async function loadDriverOptions() {
+    const { data } = await supabase.from('drivers').select('*')
+    tripDriverSelect.innerHTML = '<option value="">Select Driver</option>'
+    if (data) data.forEach(d => {
+      const option = document.createElement('option')
+      option.value = d.id
+      option.textContent = d.name
+      tripDriverSelect.appendChild(option)
+    })
+  }
+
+  // --- TRIP FUNCTIONS ---
+  const tripForm = document.getElementById('add-trip-form')
+  const tripList = document.getElementById('trip-list')
+  const alertTripSelect = document.getElementById('alert-trip')
+
+  tripForm.addEventListener('submit', async (e) => {
+    e.preventDefault()
+    const driver_id = tripDriverSelect.value
+    const start_time = document.getElementById('start-time').value
+    const end_time = document.getElementById('end-time').value || null
+    const distance_km = document.getElementById('distance').value || null
+    const route = document.getElementById('route').value || null
+    const safety_score = document.getElementById('safety-score').value || null
+
+    const { error } = await supabase.from('trips').insert([{
+      driver_id, start_time, end_time, distance_km, route, safety_score
+    }])
+    if (!error) { 
+      tripForm.reset(); loadTrips(); loadTripOptions() 
+    } else { alert(error.message) }
+  })
+
+  async function loadTrips() {
+    const { data } = await supabase.from('trips').select('*')
+    tripList.innerHTML = ''
+    if (data) data.forEach(t => {
+      const li = document.createElement('li')
+      li.textContent = `Driver: ${t.driver_id} | Start: ${t.start_time} | Distance: ${t.distance_km || '-'} km`
+      tripList.appendChild(li)
+    })
+  }
+
+  async function loadTripOptions() {
+    const { data } = await supabase.from('trips').select('*')
+    alertTripSelect.innerHTML = '<option value="">Select Trip</option>'
+    if (data) data.forEach(t => {
+      const option = document.createElement('option')
+      option.value = t.id
+      option.textContent = `${t.id} - ${t.start_time}`
+      alertTripSelect.appendChild(option)
+    })
+  }
+
+  // --- ALERT FUNCTIONS ---
+  const alertForm = document.getElementById('add-alert-form')
+  const alertList = document.getElementById('alert-list')
+
+  alertForm.addEventListener('submit', async (e) => {
+    e.preventDefault()
+    const trip_id = alertTripSelect.value
+    const alert_type = document.getElementById('alert-type').value
+    const alert_time = document.getElementById('alert-time').value
+    const severity = document.getElementById('severity').value || null
+    const notes = document.getElementById('notes').value || null
+
+    const { error } = await supabase.from('alerts').insert([{
+      trip_id, alert_type, alert_time, severity, notes
+    }])
+    if (!error) { 
+      alertForm.reset(); loadAlerts() 
+    } else { alert(error.message) }
+  })
+
+  async function loadAlerts() {
+    const { data } = await supabase.from('alerts').select('*')
+    alertList.innerHTML = ''
+    if (data) data.forEach(a => {
+      const li = document.createElement('li')
+      li.textContent = `Trip: ${a.trip_id} | Type: ${a.alert_type} | Time: ${a.alert_time}`
+      alertList.appendChild(li)
+    })
+  }
+
+  // --- Initial Load ---
+  loadDrivers()
+  loadTrips()
+  loadDriverOptions()
+  loadTripOptions()
+  loadAlerts()
+</script>
+
+</body>
+</html>
